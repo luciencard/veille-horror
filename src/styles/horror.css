@@ -1,0 +1,1082 @@
+/* ==========================================================================
+   VEILLE — Handcrafted Psychological Horror Aesthetic
+   Zero generic SaaS cards, zero neon AI gradients.
+   Raw weathered bone-white typography, tungsten amber warmth, analog grain.
+   ========================================================================== */
+
+:root {
+  --bone: #e8decb;
+  --bone-dim: rgba(232, 222, 203, 0.56);
+  --bone-faint: rgba(232, 222, 203, 0.28);
+  --amber: #f3b562;
+  --amber-hot: #ffd79a;
+  --amber-glow: rgba(242, 161, 68, 0.32);
+  --rust: #8a2c1f;
+  --blood: #5e0e0c;
+  --void: #030304;
+  --font-grunge: 'Rubik Distressed', 'Impact', 'Haettenschweiler', sans-serif;
+  --font-paper: 'Special Elite', 'Courier New', monospace;
+  --font-ui: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+#game-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--void);
+}
+
+#webgl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#blood-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 22;
+}
+
+/* ==========================================================================
+   BOOT SPLASH & CINEMATIC PXR GAME PRESENTS TRAILER OVERLAY
+   ========================================================================== */
+
+#boot-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: radial-gradient(circle at center, #0e0404 0%, #020102 72%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.boot-inner {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.boot-studio {
+  font-family: var(--font-grunge);
+  font-size: clamp(2.8rem, 6vw, 4.8rem);
+  letter-spacing: 0.16em;
+  color: #efe4d0;
+  filter: url(#grunge-title);
+  text-shadow: 0 0 34px rgba(130, 12, 10, 0.55), 0 4px 18px #000;
+}
+
+.boot-warn {
+  font-family: var(--font-paper);
+  font-size: clamp(0.76rem, 1.05vw, 0.92rem);
+  letter-spacing: 0.24em;
+  color: rgba(218, 198, 174, 0.54);
+}
+
+.boot-start-btn {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(242, 224, 196, 0.34);
+  padding: 10px 18px;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 1.15rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #f4ead8;
+  animation: pulseSoft 2.4s ease-in-out infinite;
+}
+
+#trailer-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trailer-bars-top,
+.trailer-bars-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8.5vh;
+  background: #000;
+  z-index: 2;
+}
+
+.trailer-bars-top { top: 0; }
+.trailer-bars-bottom { bottom: 0; }
+
+.trailer-card {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: cardReveal 0.45s ease-out forwards;
+}
+
+@keyframes cardReveal {
+  from { opacity: 0; transform: scale(1.06); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.trailer-card-main {
+  font-family: var(--font-grunge);
+  font-size: clamp(3rem, 7.2vw, 6.2rem);
+  letter-spacing: 0.14em;
+  color: #f2e8d6;
+  text-transform: uppercase;
+  filter: url(#grunge-title);
+  text-shadow:
+    0 0 32px rgba(128, 12, 10, 0.72),
+    0 4px 20px rgba(0, 0, 0, 0.98);
+}
+
+.trailer-card.studio .trailer-card-main {
+  color: #f5ecdc;
+  letter-spacing: 0.2em;
+}
+
+.trailer-card-sub {
+  font-family: var(--font-paper);
+  font-size: clamp(0.95rem, 1.6vw, 1.35rem);
+  letter-spacing: 0.48em;
+  color: rgba(226, 178, 134, 0.82);
+  text-transform: uppercase;
+  text-shadow: 0 2px 12px #000;
+}
+
+.trailer-skip-hint {
+  position: absolute;
+  right: 28px;
+  bottom: 2.4vh;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  letter-spacing: 0.16em;
+  color: rgba(235, 224, 206, 0.56);
+}
+
+/* Subtle animated analog 35mm film grain overlay */
+#film-grain {
+  position: absolute;
+  inset: -40px;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0.055;
+  background-image: radial-gradient(rgba(255,245,230,0.45) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+  animation: grainShift 0.14s steps(2) infinite;
+  mix-blend-mode: overlay;
+}
+
+@keyframes grainShift {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-3px, 2px); }
+  50% { transform: translate(2px, -3px); }
+  75% { transform: translate(-2px, -1px); }
+  100% { transform: translate(3px, 1px); }
+}
+
+/* Organic terror & fear vignette */
+#terror-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(2, 2, 3, 0.72) 86%, rgba(0, 0, 0, 0.96) 100%);
+  transition: opacity 0.2s ease;
+}
+
+/* Hiding inside wooden louvered wardrobe slats */
+#locker-slats {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+#locker-slats .slat-bar {
+  flex: 1.55;
+  background: linear-gradient(180deg, #060504 0%, #120d09 48%, #040302 100%);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.92), 0 -8px 18px rgba(0, 0, 0, 0.92);
+}
+
+#locker-slats .slat-gap {
+  flex: 0.52;
+  background: transparent;
+}
+
+/* Smooth blackout curtain for transitions */
+#blackout-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: #000;
+  opacity: 1;
+  pointer-events: none;
+  transition: opacity 1.1s ease;
+}
+
+#blackout-fade.clear {
+  opacity: 0;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   MAIN MENU — Faithful to reference image layout & raw horror feel
+   Left: Top distressed LOGO + mid-left vertical raw text links
+   Right: Open dark canvas displaying the glowing swaying 3D Edison bulb
+   ========================================================================== */
+
+#main-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+#main-menu.active {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+/* Soft dark gradient ONLY on the far left edge so menu typography reads crisply over the dark hallway without blocking the bulb on the right */
+#main-menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(4, 3, 2, 0.72) 0%, rgba(4, 3, 2, 0.34) 34%, transparent 62%);
+  pointer-events: none;
+}
+
+.menu-left-column {
+  position: relative;
+  z-index: 2;
+  padding-top: clamp(32px, 6.2vh, 66px);
+  padding-left: clamp(36px, 5.4vw, 88px);
+  max-width: min(46vw, 560px);
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-logo-block {
+  margin-bottom: clamp(44px, 11vh, 118px);
+}
+
+.game-logo {
+  font-family: var(--font-grunge);
+  font-weight: 400;
+  font-size: clamp(3.8rem, 7.6vw, 6.6rem);
+  line-height: 0.88;
+  letter-spacing: 0.085em;
+  color: #f1e6d2;
+  text-transform: uppercase;
+  filter: url(#grunge-title);
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.95),
+    0 0 28px rgba(0, 0, 0, 0.9),
+    2px 0 12px rgba(242, 161, 68, 0.14);
+  position: relative;
+  display: inline-block;
+  animation: logoFlicker 9s infinite;
+}
+
+@keyframes logoFlicker {
+  0%, 92%, 95%, 100% { opacity: 0.96; }
+  93% { opacity: 0.74; }
+  94% { opacity: 0.92; }
+  96% { opacity: 0.82; }
+}
+
+.logo-subline {
+  margin-top: 8px;
+  padding-left: 4px;
+  font-family: var(--font-paper);
+  font-size: clamp(0.68rem, 0.95vw, 0.84rem);
+  letter-spacing: 0.34em;
+  color: rgba(219, 193, 152, 0.45);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+/* Raw distressed menu items — NO boxes, NO pill borders, pure horror typography */
+.menu-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(14px, 2.2vh, 24px);
+  padding-left: 6px;
+}
+
+.menu-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  padding: 4px 10px 4px 0;
+  font-family: var(--font-grunge);
+  font-size: clamp(1.32rem, 2.25vw, 2.05rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(232, 220, 198, 0.62);
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.95);
+  filter: url(#grunge-subtle);
+  transition: color 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.2s ease;
+}
+
+.menu-item .menu-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  transform: translateX(-8px) scale(0.88);
+  transition: opacity 0.16s ease, transform 0.2s ease;
+  filter: none;
+}
+
+.menu-item.selected,
+.menu-item:hover {
+  color: #fbf0da;
+  transform: translateX(8px);
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.98),
+    0 0 18px rgba(246, 174, 82, 0.42),
+    0 0 38px rgba(240, 130, 38, 0.18);
+}
+
+.menu-item.selected .menu-item-icon,
+.menu-item:hover .menu-item-icon {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+
+.menu-item.disabled {
+  color: rgba(185, 174, 155, 0.24);
+  cursor: default;
+  pointer-events: none;
+}
+
+.menu-item.disabled .menu-item-icon {
+  opacity: 0 !important;
+}
+
+/* Subpanels (Options / PS5 Controls) — understated dark raw typography, no boxy card */
+.menu-subpanel {
+  padding-left: 8px;
+  max-width: 470px;
+}
+
+.subpanel-heading {
+  font-family: var(--font-grunge);
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  letter-spacing: 0.09em;
+  color: var(--amber);
+  margin-bottom: 18px;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+  border-bottom: 1px solid rgba(235, 206, 159, 0.18);
+  padding-bottom: 8px;
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 10px 7px 8px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.option-row .option-name {
+  font-family: var(--font-ui);
+  font-size: 1.05rem;
+  letter-spacing: 0.14em;
+  color: var(--bone-dim);
+}
+
+.option-row .option-value {
+  font-family: var(--font-paper);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  color: var(--bone);
+}
+
+.option-row.selected,
+.option-row:hover {
+  border-left-color: var(--amber);
+  background: linear-gradient(90deg, rgba(243, 181, 98, 0.11), transparent);
+}
+
+.option-row.selected .option-name,
+.option-row:hover .option-name {
+  color: #fff6e5;
+}
+
+.option-row.selected .option-value,
+.option-row:hover .option-value {
+  color: var(--amber-hot);
+}
+
+.back-item {
+  margin-top: 14px;
+  font-size: clamp(1.1rem, 1.6vw, 1.4rem);
+}
+
+/* PS5 DualSense Controls Grid */
+.controls-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+.controls-grid::-webkit-scrollbar {
+  width: 3px;
+}
+
+.controls-grid::-webkit-scrollbar-thumb {
+  background: rgba(232, 222, 203, 0.25);
+}
+
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 4px;
+  border-bottom: 1px solid rgba(232, 222, 203, 0.08);
+}
+
+.ctrl-glyphs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 82px;
+}
+
+.ctrl-desc {
+  flex: 1;
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  letter-spacing: 0.07em;
+  color: var(--bone);
+}
+
+.ctrl-kb {
+  font-family: var(--font-paper);
+  font-size: 0.72rem;
+  color: rgba(232, 222, 203, 0.36);
+  letter-spacing: 0.05em;
+}
+
+/* Footer PS5 Button Prompts & DualSense Status */
+.menu-footer {
+  position: absolute;
+  left: clamp(36px, 5.4vw, 88px);
+  bottom: clamp(22px, 4vh, 40px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ps5-footer-prompts {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.ps5-prompt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-ui);
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(232, 222, 203, 0.72);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+.controller-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-paper);
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  color: rgba(232, 222, 203, 0.45);
+}
+
+.lightbar-dot {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(232, 222, 203, 0.22);
+  transition: background 0.4s ease, box-shadow 0.4s ease;
+}
+
+.controller-status.connected .lightbar-dot {
+  background: #d8e8ff;
+  box-shadow: 0 0 8px rgba(155, 200, 255, 0.75);
+}
+
+.controller-status.connected {
+  color: rgba(232, 222, 203, 0.78);
+}
+
+.audio-hint {
+  position: absolute;
+  right: clamp(24px, 4vw, 56px);
+  bottom: clamp(22px, 4vh, 40px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-paper);
+  font-size: 0.76rem;
+  letter-spacing: 0.05em;
+  color: rgba(243, 198, 134, 0.62);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+  animation: pulseSoft 2.8s ease-in-out infinite;
+}
+
+@keyframes pulseSoft {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+
+/* ==========================================================================
+   PS5 DUALSENSE SVG BUTTON ICONS
+   Clean tactile PlayStation 5 DualSense monochrome/subtle-accent glyphs
+   ========================================================================== */
+
+.ps5-icon {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+}
+
+.ps5-icon.wide {
+  width: 30px;
+  height: 20px;
+}
+
+.ps5-icon.lg {
+  width: 28px;
+  height: 28px;
+}
+
+/* ==========================================================================
+   INTRO OVERLAY
+   ========================================================================== */
+
+#intro-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: #020203;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  transition: opacity 1.2s ease;
+}
+
+.intro-lines {
+  max-width: 580px;
+  text-align: center;
+  font-family: var(--font-paper);
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  line-height: 1.9;
+  letter-spacing: 0.08em;
+  color: rgba(232, 222, 203, 0.86);
+}
+
+/* ==========================================================================
+   IN-GAME MINIMAL DIEGETIC HUD
+   ========================================================================== */
+
+#gameplay-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
+
+#reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(235, 225, 205, 0.48);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+  transition: width 0.14s ease, height 0.14s ease, background 0.14s ease, border 0.14s ease;
+}
+
+#reticle.interactive {
+  width: 9px;
+  height: 9px;
+  background: transparent;
+  border: 1.5px solid rgba(248, 215, 162, 0.88);
+}
+
+#interact-prompt {
+  position: absolute;
+  left: 50%;
+  top: 57%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+#interact-prompt > .interact-row,
+#interact-prompt {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+#interact-text {
+  font-family: var(--font-ui);
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f4e8d3;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98), 0 0 18px rgba(0, 0, 0, 0.9);
+}
+
+#interact-hold-bar {
+  width: 130px;
+  height: 3px;
+  background: rgba(235, 225, 205, 0.18);
+  margin-left: 4px;
+}
+
+#interact-hold-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--amber);
+}
+
+#subtitle-box {
+  position: absolute;
+  left: 50%;
+  bottom: 12vh;
+  transform: translateX(-50%);
+  max-width: min(76vw, 660px);
+  text-align: center;
+  font-family: var(--font-paper);
+  font-size: clamp(0.92rem, 1.25vw, 1.08rem);
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: rgba(242, 233, 215, 0.92);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 1), 0 0 18px rgba(0, 0, 0, 0.95);
+  transition: opacity 0.35s ease;
+}
+
+#diegetic-meters {
+  position: absolute;
+  left: 50%;
+  bottom: 20vh;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+#breath-indicator,
+#battery-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.meter-label {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  color: var(--bone-dim);
+}
+
+.thin-bar {
+  width: 112px;
+  height: 3px;
+  background: rgba(232, 222, 203, 0.18);
+  overflow: hidden;
+}
+
+#breath-fill {
+  width: 100%;
+  height: 100%;
+  background: #e6dac3;
+  transition: width 0.06s linear;
+}
+
+#battery-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--amber);
+  transition: width 0.12s linear;
+}
+
+/* Minimal bottom-right PS5 strip */
+#hud-ps5-strip {
+  position: absolute;
+  right: 28px;
+  bottom: 22px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  opacity: 0.52;
+  transition: opacity 0.25s ease;
+}
+
+.hud-strip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--bone);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.98);
+}
+
+#save-indicator {
+  position: absolute;
+  left: 28px;
+  bottom: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-paper);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: rgba(243, 198, 134, 0.78);
+}
+
+.save-ring {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(243, 198, 134, 0.25);
+  border-top-color: var(--amber);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+#pointer-hint {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-paper);
+  font-size: 0.76rem;
+  letter-spacing: 0.05em;
+  color: rgba(235, 220, 194, 0.65);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.98);
+  background: rgba(6, 5, 4, 0.62);
+  padding: 6px 14px;
+  border-bottom: 1px solid rgba(235, 220, 194, 0.18);
+}
+
+/* ==========================================================================
+   TATTERED PHYSICAL PAPER NOTES & JOURNAL
+   ========================================================================== */
+
+#note-overlay,
+#journal-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: rgba(3, 3, 4, 0.76);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.tattered-paper {
+  position: relative;
+  width: min(560px, 92vw);
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: 38px 40px 28px;
+  background:
+    radial-gradient(circle at 82% 18%, rgba(92, 54, 24, 0.18), transparent 44%),
+    radial-gradient(circle at 14% 84%, rgba(68, 22, 14, 0.16), transparent 40%),
+    linear-gradient(170deg, #cbbca0 0%, #b9a787 52%, #a69270 100%);
+  color: #1f1914;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.92),
+    inset 0 0 48px rgba(42, 28, 14, 0.45);
+  transform: rotate(-0.6deg);
+  border: 1px solid rgba(64, 46, 26, 0.45);
+}
+
+.paper-stain {
+  position: absolute;
+  top: 18px;
+  right: 26px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 3px solid rgba(74, 46, 22, 0.16);
+  pointer-events: none;
+}
+
+.paper-header {
+  font-family: var(--font-paper);
+  font-size: 1.28rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #241911;
+  border-bottom: 1px solid rgba(36, 25, 17, 0.34);
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+
+.paper-date {
+  font-family: var(--font-paper);
+  font-size: 0.82rem;
+  color: rgba(45, 31, 20, 0.68);
+  margin-bottom: 18px;
+}
+
+.paper-body {
+  font-family: var(--font-paper);
+  font-size: 0.98rem;
+  line-height: 1.78;
+  white-space: pre-wrap;
+  color: #211812;
+}
+
+.paper-footer {
+  margin-top: 26px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(36, 25, 17, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #2c2017;
+}
+
+.journal-section-title {
+  margin-top: 16px;
+  margin-bottom: 6px;
+  font-family: var(--font-ui);
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #4f2a1d;
+}
+
+.journal-objective,
+.journal-items,
+.journal-notes {
+  font-family: var(--font-paper);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: #231912;
+}
+
+.journal-note-entry {
+  padding: 6px 0;
+  border-bottom: 1px dashed rgba(36, 25, 17, 0.22);
+}
+
+/* ==========================================================================
+   PAUSE, DEATH & ENDING SCREENS
+   ========================================================================== */
+
+#pause-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  background: linear-gradient(90deg, rgba(4, 3, 3, 0.9) 0%, rgba(4, 3, 3, 0.65) 48%, rgba(4, 3, 3, 0.35) 100%);
+  display: flex;
+  align-items: center;
+}
+
+.pause-left {
+  padding-left: clamp(42px, 7vw, 108px);
+  max-width: 520px;
+}
+
+.pause-title {
+  font-family: var(--font-grunge);
+  font-weight: 400;
+  font-size: clamp(2.4rem, 4.4vw, 3.6rem);
+  letter-spacing: 0.1em;
+  color: var(--bone);
+  margin-bottom: 30px;
+  filter: url(#grunge-title);
+}
+
+.pause-ctrl-status {
+  margin-top: 34px;
+}
+
+#death-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  background: radial-gradient(circle at center, rgba(42, 6, 5, 0.55) 0%, rgba(4, 2, 2, 0.96) 72%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.death-content {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 36px;
+}
+
+.death-quote {
+  font-family: var(--font-grunge);
+  font-size: clamp(1.9rem, 4.2vw, 3.4rem);
+  letter-spacing: 0.08em;
+  color: #cfb7a1;
+  text-shadow: 0 0 28px rgba(120, 14, 10, 0.72), 0 4px 16px #000;
+  filter: url(#grunge-title);
+}
+
+.death-actions {
+  display: flex;
+  gap: 36px;
+  align-items: center;
+}
+
+#ending-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background: #020203;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+}
+
+.ending-content {
+  max-width: 600px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.ending-title {
+  font-family: var(--font-grunge);
+  font-size: clamp(3rem, 6vw, 4.8rem);
+  letter-spacing: 0.12em;
+  color: var(--bone);
+  filter: url(#grunge-title);
+}
+
+.ending-text {
+  font-family: var(--font-paper);
+  font-size: 1.05rem;
+  line-height: 1.85;
+  color: rgba(232, 222, 203, 0.84);
+}
+
+.ending-stats {
+  font-family: var(--font-ui);
+  font-size: 0.94rem;
+  letter-spacing: 0.14em;
+  color: rgba(243, 181, 98, 0.72);
+  text-transform: uppercase;
+}

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VEILLE — Pavillon 04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=Rubik+Distressed&family=Special+Elite&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles/horror.css" />
+</head>
+<body>
+  <!-- Hidden SVG filters for organic weathered ink / analog distortion -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="grunge-title" x="-8%" y="-8%" width="116%" height="116%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.065 0.14" numOctaves="3" seed="11" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="grunge-subtle" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.15" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Main WebGL Viewport -->
+  <div id="game-root">
+    <canvas id="webgl-canvas"></canvas>
+    <!-- Photorealistic fluid-physics blood splatter & dripping cascade overlay -->
+    <canvas id="blood-canvas"></canvas>
+
+    <!-- Atmospheric analog overlay: subtle grain, blood/terror pulse, blackout fade -->
+    <div id="film-grain"></div>
+    <div id="terror-vignette"></div>
+    <div id="locker-slats" class="hidden">
+      <div class="slat-bar"></div>
+      <div class="slat-gap"></div>
+      <div class="slat-bar"></div>
+      <div class="slat-gap"></div>
+      <div class="slat-bar"></div>
+      <div class="slat-gap"></div>
+      <div class="slat-bar"></div>
+      <div class="slat-gap"></div>
+      <div class="slat-bar"></div>
+    </div>
+    <div id="blackout-fade"></div>
+
+    <!-- DARK BOOT GATE (1-tap/PS5-Cross audio unlock on web; auto-bypassed in Windows .exe) -->
+    <div id="boot-splash" class="hidden">
+      <div class="boot-inner">
+        <div class="boot-studio">PXR GAME</div>
+        <div class="boot-warn" id="boot-warn-text">HORREUR PSYCHOLOGIQUE — CASQUE AUDIO RECOMMANDÉ</div>
+        <button class="boot-start-btn" id="btn-boot-start">
+          <span data-ps5="cross"></span>
+          <span id="boot-btn-label">LANCER L'EXPÉRIENCE</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- CINEMATIC TRAILER & PXR GAME PRESENTS TITLE OVERLAY -->
+    <div id="trailer-overlay" class="hidden">
+      <div class="trailer-bars-top"></div>
+      <div class="trailer-bars-bottom"></div>
+      <div id="trailer-card" class="trailer-card hidden">
+        <div id="trailer-card-main" class="trailer-card-main"></div>
+        <div id="trailer-card-sub" class="trailer-card-sub"></div>
+      </div>
+      <div class="trailer-skip-hint">
+        <span data-ps5="circle"></span>
+        <span data-i18n="skipTrailer">PASSER</span>
+      </div>
+    </div>
+
+    <!-- MAIN MENU OVERLAY (Faithful to reference: top-left grunge logo, mid-left raw menu items, right side open for live 3D Edison bulb) -->
+    <div id="main-menu" class="screen hidden">
+      <div class="menu-left-column">
+        <header class="menu-logo-block">
+          <h1 class="game-logo" id="menu-title-text" data-text="VEILLE">VEILLE</h1>
+          <div class="logo-subline" id="menu-subtitle-text">PAVILLON 04 — 1987</div>
+        </header>
+
+        <!-- Primary Menu List (matches reference placement & raw weathered style) -->
+        <nav id="menu-main-nav" class="menu-nav" aria-label="Menu principal">
+          <button class="menu-item" data-action="continue" id="btn-continue">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="continue">CONTINUER</span>
+          </button>
+          <button class="menu-item selected" data-action="newgame" id="btn-newgame">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="newGame">NOUVELLE PARTIE</span>
+          </button>
+          <button class="menu-item" data-action="controls" id="btn-controls">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="controls">MANETTE PS5</span>
+          </button>
+          <button class="menu-item" data-action="options" id="btn-options">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="options">OPTIONS</span>
+          </button>
+          <button class="menu-item" data-action="trailer" id="btn-trailer">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="trailer">TRAILER</span>
+          </button>
+        </nav>
+
+        <!-- Options Submenu (replaces nav seamlessly on left side, keeping right Edison bulb unobstructed) -->
+        <section id="menu-options-panel" class="menu-subpanel hidden">
+          <div class="subpanel-heading" data-i18n="options">OPTIONS</div>
+          <div class="options-list" id="options-list">
+            <div class="option-row selected" data-option="volume">
+              <span class="option-name" data-i18n="optVolume">VOLUME PRINCIPAL</span>
+              <span class="option-value" id="opt-val-volume">85%</span>
+            </div>
+            <div class="option-row" data-option="sensitivity">
+              <span class="option-name" data-i18n="optSens">SENSIBILITÉ CAMÉRA</span>
+              <span class="option-value" id="opt-val-sensitivity">1.0</span>
+            </div>
+            <div class="option-row" data-option="vibration">
+              <span class="option-name" data-i18n="optVib">VIBRATION DUALSENSE</span>
+              <span class="option-value" id="opt-val-vibration">ACTIVE</span>
+            </div>
+            <div class="option-row" data-option="gamma">
+              <span class="option-name" data-i18n="optGamma">LUMINOSITÉ</span>
+              <span class="option-value" id="opt-val-gamma">1.0</span>
+            </div>
+            <div class="option-row" data-option="hints">
+              <span class="option-name" data-i18n="optHints">ICÔNES PS5 À L'ÉCRAN</span>
+              <span class="option-value" id="opt-val-hints">OUI</span>
+            </div>
+            <div class="option-row" data-option="language">
+              <span class="option-name" data-i18n="optLang">LANGUE</span>
+              <span class="option-value" id="opt-val-language">FRANÇAIS</span>
+            </div>
+            <button class="menu-item back-item" data-action="back-from-sub">
+              <span class="menu-item-icon" data-ps5="circle"></span>
+              <span class="menu-item-label" data-i18n="back">RETOUR</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- PS5 DualSense Controls Subpanel -->
+        <section id="menu-controls-panel" class="menu-subpanel hidden">
+          <div class="subpanel-heading" data-i18n="controls">MANETTE PS5 — DUALSENSE</div>
+          <div class="controls-grid" id="ps5-controls-list"></div>
+          <button class="menu-item back-item selected" data-action="back-from-sub">
+            <span class="menu-item-icon" data-ps5="circle"></span>
+            <span class="menu-item-label" data-i18n="back">RETOUR</span>
+          </button>
+        </section>
+      </div>
+
+      <!-- Bottom-left PS5 Console Navigation Footer -->
+      <footer class="menu-footer">
+        <div class="ps5-footer-prompts" id="menu-footer-prompts"></div>
+        <div class="controller-status" id="controller-status-menu">
+          <span class="lightbar-dot"></span>
+          <span class="controller-status-text" id="controller-status-text">Manette PS5 en attente — Clavier/Souris actif</span>
+        </div>
+      </footer>
+
+      <!-- Subtle audio wake hint until first interaction -->
+      <div id="audio-hint" class="audio-hint">
+        <span data-ps5="cross"></span>
+        <span id="audio-hint-label">Appuyez sur une touche ou un bouton PS5 pour activer le son 3D</span>
+      </div>
+    </div>
+
+    <!-- INTRO SEQUENCE TEXT (Brief atmospheric opening fade) -->
+    <div id="intro-overlay" class="hidden">
+      <div class="intro-lines" id="intro-lines"></div>
+    </div>
+
+    <!-- IN-GAME MINIMAL DIEGETIC HUD -->
+    <div id="gameplay-hud" class="hidden">
+      <!-- Subtle center dot reticle -->
+      <div id="reticle"></div>
+
+      <!-- Contextual interaction prompt (center-bottom) -->
+      <div id="interact-prompt" class="hidden">
+        <span class="interact-btn" id="interact-btn-icon"></span>
+        <span class="interact-text" id="interact-text"></span>
+        <div id="interact-hold-bar" class="hidden"><div id="interact-hold-fill"></div></div>
+      </div>
+
+      <!-- Subtitle / Inner thought / Atmospheric voice whisper -->
+      <div id="subtitle-box" class="hidden"></div>
+
+      <!-- Hold breath / Stamina organic diegetic indicator (only appears when holding breath or low battery) -->
+      <div id="diegetic-meters">
+        <div id="breath-indicator" class="hidden">
+          <span data-ps5="l2"></span>
+          <div class="thin-bar"><div id="breath-fill"></div></div>
+        </div>
+        <div id="battery-indicator" class="hidden">
+          <span data-ps5="square"></span>
+          <span class="meter-label" id="battery-label">DYNAMO</span>
+          <div class="thin-bar"><div id="battery-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Bottom-right minimal PS5 button glyph legend (like RE7 / Outlast) -->
+      <div id="hud-ps5-strip"></div>
+
+      <!-- Tiny save indicator (bottom-left, appears briefly on checkpoint) -->
+      <div id="save-indicator" class="hidden">
+        <span class="save-ring"></span>
+        <span data-i18n="saving">SAUVEGARDE...</span>
+      </div>
+
+      <!-- Pointer lock resume banner (only if playing with mouse and unlocked without pausing) -->
+      <div id="pointer-hint" class="hidden">
+        Cliquez pour reprendre la caméra souris — ou utilisez directement votre manette PS5
+      </div>
+    </div>
+
+    <!-- DOCUMENT / PAPER NOTE READER (Tattered physical paper sheet, NOT a modern modal) -->
+    <div id="note-overlay" class="hidden">
+      <div class="tattered-paper">
+        <div class="paper-stain"></div>
+        <div class="paper-header" id="note-title"></div>
+        <div class="paper-date" id="note-date"></div>
+        <div class="paper-body" id="note-body"></div>
+        <div class="paper-footer">
+          <span data-ps5="circle"></span>
+          <span data-i18n="closeNote">Reposer</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOURNAL / OBJECTIVE CLIPBOARD (Touchpad / D-Pad Up) -->
+    <div id="journal-overlay" class="hidden">
+      <div class="tattered-paper journal-sheet">
+        <div class="paper-stain"></div>
+        <div class="paper-header" id="journal-title">CARNET — PAVILLON 04</div>
+        <div class="journal-section-title" id="journal-obj-heading">OBJECTIF</div>
+        <div class="journal-objective" id="journal-objective-text"></div>
+        <div class="journal-section-title" id="journal-inv-heading">OBJETS SUR VOUS</div>
+        <div class="journal-items" id="journal-items-list"></div>
+        <div class="journal-section-title" id="journal-notes-heading">NOTES TROUVÉES</div>
+        <div class="journal-notes" id="journal-notes-list"></div>
+        <div class="paper-footer">
+          <span data-ps5="circle"></span>
+          <span data-i18n="closeJournal">Fermer</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MENU -->
+    <div id="pause-overlay" class="hidden">
+      <div class="pause-left">
+        <h2 class="pause-title" data-i18n="paused">PAUSE</h2>
+        <nav class="menu-nav" id="pause-nav">
+          <button class="menu-item selected" data-pause="resume">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="resume">REPRENDRE</span>
+          </button>
+          <button class="menu-item" data-pause="controls">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="controls">MANETTE PS5</span>
+          </button>
+          <button class="menu-item" data-pause="restart">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="checkpoint">DERNIER POINT DE CONTRÔLE</span>
+          </button>
+          <button class="menu-item" data-pause="menu">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="quitToMenu">MENU PRINCIPAL</span>
+          </button>
+        </nav>
+        <div id="pause-controls-view" class="menu-subpanel hidden">
+          <div class="subpanel-heading" data-i18n="controls">MANETTE PS5 — DUALSENSE</div>
+          <div class="controls-grid" id="pause-controls-list"></div>
+          <button class="menu-item back-item selected" data-pause="back-controls">
+            <span class="menu-item-icon" data-ps5="circle"></span>
+            <span class="menu-item-label" data-i18n="back">RETOUR</span>
+          </button>
+        </div>
+        <div class="controller-status pause-ctrl-status">
+          <span class="lightbar-dot"></span>
+          <span class="controller-status-text" id="controller-status-pause">Manette PS5</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEATH SCREEN (Haunting, raw, no arcade game-over fluff) -->
+    <div id="death-overlay" class="hidden">
+      <div class="death-content">
+        <div class="death-quote" id="death-quote">VOUS N'AURIEZ PAS DÛ REGARDER</div>
+        <div class="death-actions">
+          <button class="menu-item selected" data-death="retry">
+            <span class="menu-item-icon" data-ps5="cross"></span>
+            <span class="menu-item-label" data-i18n="retry">REPRENDRE</span>
+          </button>
+          <button class="menu-item" data-death="menu">
+            <span class="menu-item-icon" data-ps5="circle"></span>
+            <span class="menu-item-label" data-i18n="quitToMenu">MENU PRINCIPAL</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ESCAPE / ENDING SCREEN -->
+    <div id="ending-overlay" class="hidden">
+      <div class="ending-content">
+        <div class="ending-title" id="ending-title">VEILLE</div>
+        <div class="ending-text" id="ending-text"></div>
+        <div class="ending-stats" id="ending-stats"></div>
+        <button class="menu-item selected" id="btn-ending-menu">
+          <span class="menu-item-icon" data-ps5="cross"></span>
+          <span class="menu-item-label" data-i18n="quitToMenu">MENU PRINCIPAL</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
