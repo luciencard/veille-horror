@@ -230,6 +230,207 @@ export class PavillonWorld {
     // Subtle storytelling wall decals, realistic wet blood & crooked portraits
     this._buildWallStorytelling(trimMat);
     this._buildRealisticBlood();
+    this._buildAct2StorySetpieces();
+  }
+
+  _buildAct2StorySetpieces() {
+    const steelMat = this.textures.getMaterial('morgueSteel', 1, 1);
+    const rustMat = this.textures.getMaterial('rustedMetal', 1, 1);
+    const woodMat = this.textures.getMaterial('darkWood', 1, 1);
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xc8bba4, roughness: 0.58 });
+    const tornCoatMat = new THREE.MeshStandardMaterial({ color: 0x9e9588, roughness: 0.92 });
+    const bloodWetMat = new THREE.MeshStandardMaterial({
+      color: 0x520303,
+      emissive: 0x1a0101,
+      emissiveIntensity: 0.35,
+      roughness: 0.12,
+    });
+
+    // 1. DR. LAURENT VASSEUR'S BLOODY SKELETON right outside Guard Room corridor (5.8, 8.0)!
+    const skelGrp = new THREE.Group();
+    skelGrp.position.set(5.85 * CELL, 0.02, 8.15 * CELL);
+    skelGrp.rotation.y = 0.6;
+    const skelPool = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), this.textures.createBloodPoolMaterial(11));
+    skelPool.rotation.x = -Math.PI / 2;
+    const coatRags = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, 1.05), tornCoatMat);
+    coatRags.position.y = 0.03;
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 14), boneMat);
+    skull.scale.set(0.88, 1.0, 1.15);
+    skull.position.set(0.08, 0.11, -0.62);
+    skull.rotation.set(0.2, 0.4, 0.35);
+    // Bleached curved ribcage + spine bones
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.65, 8), boneMat);
+    spine.rotation.x = Math.PI / 2;
+    spine.position.set(0, 0.09, -0.15);
+    for (let r = 0; r < 5; r++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.14 - r * 0.008, 0.012, 6, 14, Math.PI), boneMat);
+      rib.position.set(0, 0.09, -0.35 + r * 0.085);
+      skelGrp.add(rib);
+    }
+    const femurL = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.56, 6), boneMat);
+    femurL.rotation.x = Math.PI / 2;
+    femurL.rotation.z = 0.18;
+    femurL.position.set(-0.14, 0.07, 0.42);
+    const femurR = femurL.clone();
+    femurR.rotation.z = -0.25;
+    femurR.position.x = 0.18;
+    skelGrp.add(skelPool, coatRags, skull, spine, femurL, femurR);
+    this.scene.add(skelGrp);
+    this.interactables.push({
+      id: 'doctor_skeleton',
+      type: 'skeleton',
+      mesh: skull,
+      pos: new THREE.Vector3(5.85 * CELL, 0.25, 8.15 * CELL),
+    });
+
+    // 2. SURGICAL KNIFE (Bistouri d'Autopsie) on Infirmary Surgical Gurney!
+    const knifeGrp = new THREE.Group();
+    knifeGrp.position.set(11.15 * CELL, 0.96, 7.38 * CELL);
+    knifeGrp.rotation.y = 0.55;
+    const kh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.022, 0.028), woodMat);
+    const kb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.006, 0.042),
+      new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: 0.16, metalness: 0.92 })
+    );
+    kb.position.x = -0.18;
+    const kBlood = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.009, 0.03), bloodWetMat);
+    kBlood.position.x = -0.22;
+    knifeGrp.add(kh, kb, kBlood);
+    this.scene.add(knifeGrp);
+    this.interactables.push({
+      id: 'pickup_knife',
+      type: 'knife',
+      mesh: kb,
+      object3D: knifeGrp,
+      pos: knifeGrp.position.clone(),
+      collected: false,
+    });
+
+    // 3. MEDKITS (+45 VIE) & ADRENALINE STIMULANT (+25 FORCE)
+    const addMedkit = (id, x, y, z) => {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.12, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0xcfd6d2, roughness: 0.65 })
+      );
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.015, 0.036), bloodWetMat);
+      crossH.position.y = 0.065;
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.015, 0.12), bloodWetMat);
+      crossV.position.y = 0.065;
+      g.add(box, crossH, crossV);
+      this.scene.add(g);
+      this.interactables.push({
+        id,
+        type: 'medkit',
+        mesh: box,
+        object3D: g,
+        pos: new THREE.Vector3(x, y, z),
+        collected: false,
+      });
+    };
+    addMedkit('medkit_guard', 1.65 * CELL, 0.86, 8.95 * CELL);
+    this._addStaticBox(1.65 * CELL, 0.4, 8.95 * CELL, 0.65, 0.8, 0.65, woodMat, true);
+    addMedkit('medkit_infirmary', 13.1 * CELL, 0.96, 6.32 * CELL);
+
+    // Adrenaline Stimulant Syringe in Infirmary (+25 FORCE)
+    const stimGrp = new THREE.Group();
+    stimGrp.position.set(10.85 * CELL, 0.96, 6.28 * CELL);
+    const stimCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.022, 0.022, 0.18, 10),
+      new THREE.MeshStandardMaterial({ color: 0xe69f28, emissive: 0x8f5608, emissiveIntensity: 0.9 })
+    );
+    stimCore.rotation.z = Math.PI / 2;
+    stimGrp.add(stimCore);
+    this.scene.add(stimGrp);
+    this.interactables.push({
+      id: 'pickup_stimulant',
+      type: 'stimulant',
+      mesh: stimCore,
+      object3D: stimGrp,
+      pos: stimGrp.position.clone(),
+      collected: false,
+    });
+
+    // 4. OPTIONAL LETHAL POISON REAGENTS + INFIRMARY BREW BENCH
+    const addVial = (id, type, color, emissive, x, y, z) => {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 0.2, 12),
+        new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0.85, roughness: 0.2 })
+      );
+      g.add(m);
+      this.scene.add(g);
+      this.interactables.push({
+        id,
+        type,
+        mesh: m,
+        object3D: g,
+        pos: new THREE.Vector3(x, y, z),
+        collected: false,
+      });
+    };
+    // Reagent A (Phenolic Acid) on Isolation Cell 02 floor shelf
+    addVial('reagent_a', 'reagent_a', 0x4aa844, 0x1e5c1a, 2.48 * CELL, 0.86, 5.45 * CELL);
+    // Reagent B (Necrolysis Concentrate) on Morgue autopsy table
+    addVial('reagent_b', 'reagent_b', 0x9e1846, 0x620c28, 12.65 * CELL, 0.98, 2.75 * CELL);
+
+    // Poison Brewing Burner on Infirmary Counter
+    const brewBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.16, 12), rustMat);
+    brewBase.position.set(11.15 * CELL, 0.99, 6.28 * CELL);
+    this.scene.add(brewBase);
+    this.interactables.push({
+      id: 'poison_station',
+      type: 'poison_station',
+      mesh: brewBase,
+      pos: brewBase.position.clone(),
+    });
+
+    // 5. HEAVY RUSTED MORGUE GUILLOTINE FRAME (Good Ending 1 / Bad Ending 2!)
+    const gX = 13.15 * CELL;
+    const gZ = 1.48 * CELL;
+    const guilGrp = new THREE.Group();
+    guilGrp.position.set(gX, 0, gZ);
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.65, 0.14), rustMat);
+    postL.position.set(-0.48, 1.32, 0);
+    const postR = postL.clone();
+    postR.position.x = 0.48;
+    const crossTop = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.18, 0.18), rustMat);
+    crossTop.position.set(0, 2.62, 0);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.78, 0.48), woodMat);
+    block.position.set(0, 0.39, 0);
+    // Suspended angled razor steel guillotine blade coated in dried blood!
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.26, 0.03), steelMat);
+    blade.position.set(0, 2.15, 0);
+    blade.rotation.z = 0.16;
+    const bladeEdgeBlood = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.035), bloodWetMat);
+    bladeEdgeBlood.position.set(0, 2.02, 0);
+    bladeEdgeBlood.rotation.z = 0.16;
+    guilGrp.add(postL, postR, crossTop, block, blade, bladeEdgeBlood);
+    this.scene.add(guilGrp);
+    this.colliders.push({ minX: gX - 0.56, maxX: gX + 0.56, minZ: gZ - 0.32, maxZ: gZ + 0.32 });
+    this.interactables.push({
+      id: 'morgue_guillotine',
+      type: 'guillotine',
+      mesh: block,
+      pos: new THREE.Vector3(gX, 1.15, gZ + 0.32),
+    });
+
+    // 6. NORTH SERVICE BALCONY / SPIKED TRAP LEDGE (Secret Poison Balcony Ending!)
+    const bX = 8.45 * CELL;
+    const bZ = 1.12 * CELL;
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.95, 0.12), rustMat);
+    rail.position.set(bX, 0.48, bZ);
+    const baitTray = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.38), steelMat);
+    baitTray.position.set(bX, 0.96, bZ + 0.12);
+    this.scene.add(rail, baitTray);
+    this.interactables.push({
+      id: 'balcony_trap',
+      type: 'balcony_trap',
+      mesh: baitTray,
+      pos: new THREE.Vector3(bX, 1.05, bZ + 0.22),
+    });
   }
 
   _buildRealisticBlood() {

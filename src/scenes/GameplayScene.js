@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PavillonWorld, cellToWorld } from '../world/PavillonWorld.js';
 import { VeilleurEntity } from '../entities/VeilleurEntity.js';
+import { FirstPersonHands } from '../player/FirstPersonHands.js';
 
 /**
  * Full First-Person Psychological Survival Horror Gameplay Controller.
@@ -31,10 +32,11 @@ export class GameplayScene {
 
     this.world = new PavillonWorld(this.scene, textures);
     this.entity = new VeilleurEntity(this.scene, this.world, textures, audio, input);
+    this.hands = new FirstPersonHands(this.camera, textures, false);
 
     this._buildFlashlight();
 
-    // Player physical & gameplay state
+    // Player physical, gameplay & survival RPG stats (VIE, FORCE/PUISSANCE, ESPRIT/BRAIN)
     this.player = {
       pos: cellToWorld(2, 8.7),
       yaw: 0,
@@ -53,6 +55,16 @@ export class GameplayScene {
       hasFlashlight: false,
       flashlightOn: false,
       battery: 1.0,
+      // Survival stats shaping the 6 Endings!
+      life: 100,
+      power: 55,
+      brain: 100,
+      invulnTimer: 0,
+      hasKnife: false,
+      hasReagentA: false,
+      hasReagentB: false,
+      hasPoison: false,
+      inspectedSkeleton: false,
       keys: new Set(),
       fusesCarried: 0,
       fusesInstalled: 0,
@@ -137,6 +149,18 @@ export class GameplayScene {
     this.player.hasFlashlight = false;
     this.player.flashlightOn = false;
     this.player.battery = 1;
+    this.player.life = 100;
+    this.player.power = 55;
+    this.player.brain = 100;
+    this.player.invulnTimer = 0;
+    this.player.hasKnife = false;
+    this.player.hasReagentA = false;
+    this.player.hasReagentB = false;
+    this.player.hasPoison = false;
+    this.player.inspectedSkeleton = false;
+    this.hands.setFlashlightHeld(false);
+    this.hands.setKnifeHeld(false);
+    this.hands.setReadingPaper(false);
     this.player.keys.clear();
     this.player.fusesCarried = 0;
     this.player.fusesInstalled = 0;
@@ -200,6 +224,14 @@ export class GameplayScene {
       yaw: this.player.yaw,
       hasFlashlight: this.player.hasFlashlight,
       battery: this.player.battery,
+      life: this.player.life,
+      power: this.player.power,
+      brain: this.player.brain,
+      hasKnife: this.player.hasKnife,
+      hasReagentA: this.player.hasReagentA,
+      hasReagentB: this.player.hasReagentB,
+      hasPoison: this.player.hasPoison,
+      inspectedSkeleton: this.player.inspectedSkeleton,
       keys: [...this.player.keys],
       fusesCarried: this.player.fusesCarried,
       fusesInstalled: this.player.fusesInstalled,
@@ -223,6 +255,16 @@ export class GameplayScene {
     this.player.hasFlashlight = Boolean(save.hasFlashlight);
     this.player.flashlightOn = Boolean(save.hasFlashlight);
     this.player.battery = save.battery ?? 1;
+    this.player.life = save.life ?? 100;
+    this.player.power = save.power ?? 55;
+    this.player.brain = save.brain ?? 100;
+    this.player.hasKnife = Boolean(save.hasKnife);
+    this.player.hasReagentA = Boolean(save.hasReagentA);
+    this.player.hasReagentB = Boolean(save.hasReagentB);
+    this.player.hasPoison = Boolean(save.hasPoison);
+    this.player.inspectedSkeleton = Boolean(save.inspectedSkeleton);
+    this.hands.setFlashlightHeld(this.player.hasFlashlight, this.player.flashlightOn);
+    this.hands.setKnifeHeld(this.player.hasKnife);
     this.player.keys = new Set(save.keys || []);
     this.player.fusesCarried = save.fusesCarried || 0;
     this.player.fusesInstalled = save.fusesInstalled || 0;
@@ -303,14 +345,57 @@ export class GameplayScene {
     // 4. Update World doors, lights, drawers
     this.world.update(dt, this.time, this.entity.pos, this.entity.active);
 
-    // 5. Update Le Veilleur Entity AI
+    // 5. Update Le Veilleur Entity AI & Survival Stats (Brain drain under terror, Survivable slash vs Lethal Bad Ending!)
+    this.player.invulnTimer = Math.max(0, this.player.invulnTimer - dt);
     const entStatus = this.entity.update(dt, this.time, this.player);
     this.terrorSmooth += (entStatus.terror - this.terrorSmooth) * Math.min(1, dt * 3.5);
     this.audio.setTerrorLevel(this.terrorSmooth);
 
-    if (entStatus.caught) {
-      this._startJumpscare();
+    // Organic ESPRIT (Brain) drain when staring into terror or pitch blackness
+    if (this.terrorSmooth > 0.48) {
+      this.player.brain = Math.max(0, this.player.brain - dt * (1.8 + this.terrorSmooth * 3.2));
+    } else if (this.player.hiding && this.player.holdingBreath) {
+      this.player.brain = Math.min(100, this.player.brain + dt * 0.8);
     }
+
+    if (entStatus.caught && this.player.invulnTimer <= 0) {
+      if (this.player.life > 46 && !this.player.hiding) {
+        // Survivable brutal bloody slash! Knock monster back briefly so you can run/heal!
+        this.player.life = Math.max(15, this.player.life - 45);
+        this.player.brain = Math.max(0, this.player.brain - 14);
+        this.player.power = Math.max(20, this.player.power - 8);
+        this.player.invulnTimer = 3.2;
+        this.glitchBurst = 1.0;
+        this.redPulse = 1.0;
+        this.audio.playJumpscare();
+        this.input.pulseTerrorBurst(650);
+        if (this.player.hasKnife) this.hands.playKnifeSlash();
+        this.entity.state = 'PATROL';
+        this.entity.waitTimer = 2.6;
+        this.entity.path = [];
+        this.showSubtitle(
+          this.callbacks.t().langName === 'FRANÇAIS'
+            ? 'Touché ! Ta blessure saigne — trouve une trousse de soins ou fuis !'
+            : 'Slashed! You are bleeding — find a medkit or run!',
+          3.8
+        );
+      } else {
+        this._startJumpscare();
+      }
+    }
+
+    // Animate 3D articulated First-Person Hands!
+    const inputMag = Math.hypot(this.input.moveX, this.input.moveY);
+    this.hands.setFlashlightHeld(this.player.hasFlashlight, this.player.flashlightOn && this.player.battery > 0.01);
+    this.hands.setKnifeHeld(this.player.hasKnife);
+    this.hands.update(dt, this.time, {
+      moving: inputMag > 0.05 && !this.player.hiding,
+      sprinting: this.player.sprinting,
+      hiding: this.player.hiding,
+      lookDeltaX: this.input.lookX,
+      lookDeltaY: this.input.lookY,
+      terror: this.terrorSmooth,
+    });
 
     // 6. Synchronized Heartbeat Audio + PS5 DualSense Haptics
     this._updateHeartbeat(dt);
@@ -332,7 +417,10 @@ export class GameplayScene {
       target: this.activeTarget,
       exitHoldProgress: this.exitHoldProgress,
       subtitle: this.subtitleText,
+      objectiveBanner: '',
       terror: this.terrorSmooth,
+      showVitals: true,
+      vitals: { life: this.player.life, power: this.player.power, brain: this.player.brain },
     });
 
     return {
@@ -357,6 +445,7 @@ export class GameplayScene {
     // Flashlight toggle [△]
     if (inp.justPressed('triangle') && p.hasFlashlight) {
       p.flashlightOn = !p.flashlightOn;
+      this.hands.playFlashlightSwitch();
       this.audio.playFlashlightClick();
       inp.pulseClick(0.28);
     }
@@ -364,6 +453,7 @@ export class GameplayScene {
     // Quiet Dynamo Flashlight Recharge [□]
     if (inp.justPressed('square') && p.hasFlashlight && p.battery < 0.99) {
       p.battery = Math.min(1.0, p.battery + 0.24);
+      this.hands.playDynamoShake();
       this.audio.playDynamoCrank();
       inp.pulseClick(0.18);
     }
@@ -763,6 +853,37 @@ export class GameplayScene {
           promptText = t.prompts.exitDoorNoPower;
         }
         break;
+      case 'skeleton':
+        promptText = t.prompts.inspectSkeleton;
+        break;
+      case 'knife':
+        promptText = t.prompts.takeKnife;
+        break;
+      case 'medkit':
+        promptText = t.prompts.takeMedkit;
+        break;
+      case 'stimulant':
+        promptText = t.prompts.takeStimulant;
+        break;
+      case 'reagent_a':
+        promptText = t.prompts.takeReagentA;
+        break;
+      case 'reagent_b':
+        promptText = t.prompts.takeReagentB;
+        break;
+      case 'poison_station':
+        if (p.hasPoison) promptText = t.langName === 'FRANÇAIS' ? 'Jus poison mortel prêt — Déposer sur le balcon Nord' : 'Lethal poison brewed — Place on North Balcony';
+        else if (p.hasReagentA && p.hasReagentB) promptText = t.prompts.craftPoison;
+        else promptText = t.langName === 'FRANÇAIS' ? 'Paillasse chimique — 2 réactifs requis pour le poison' : 'Chem Bench — 2 Poison Reagents needed';
+        break;
+      case 'guillotine':
+        if (p.hasKnife) promptText = t.prompts.armGuillotine;
+        else promptText = t.langName === 'FRANÇAIS' ? 'Guillotine de la Morgue — Couteau chirurgical requis' : 'Morgue Guillotine — Surgical Knife required';
+        break;
+      case 'balcony_trap':
+        if (p.hasPoison) promptText = t.prompts.placePoisonTrap;
+        else promptText = t.langName === 'FRANÇAIS' ? 'Balcon Nord (pics en contrebas) — Jus poison optionnel' : 'North Balcony (spiked drop) — Optional poison trap';
+        break;
     }
 
     this.activeTarget = {
@@ -779,10 +900,7 @@ export class GameplayScene {
         if (this.exitHoldProgress >= 1) {
           this.audio.playDoorCreak(chosen.pos, true);
           this.input.pulseThud(0.9);
-          this.callbacks.onEscape({
-            timeSec: Math.round(this.elapsedPlayTime),
-            notesFound: this.player.notesFound.size,
-          });
+          this.callbacks.onTriggerEnding('neutral_escape', this._collectEndingStats());
         }
       } else {
         this.exitHoldProgress = Math.max(0, this.exitHoldProgress - dt * 0.9);
@@ -803,6 +921,7 @@ export class GameplayScene {
 
     switch (chosen.type) {
       case 'flashlight':
+        this.hands.playReachGrab();
         chosen.collected = true;
         chosen.object3D.visible = false;
         if (this.world.deskFlashlightGlow) this.world.deskFlashlightGlow.intensity = 0;
@@ -816,6 +935,7 @@ export class GameplayScene {
         break;
 
       case 'door': {
+        this.hands.playReachGrab();
         const d = chosen.door;
         if (d.locked) {
           if (p.keys.has(d.keyId)) {
@@ -853,6 +973,11 @@ export class GameplayScene {
         break;
 
       case 'note':
+        this.hands.playReachGrab();
+        this.hands.setReadingPaper(true);
+        if (!p.notesFound.has(chosen.noteKey)) {
+          p.brain = Math.min(100, p.brain + 12);
+        }
         p.notesFound.add(chosen.noteKey);
         this.audio.playPaperRustle();
         this.input.pulseClick(0.18);
@@ -860,6 +985,7 @@ export class GameplayScene {
         break;
 
       case 'key':
+        this.hands.playReachGrab();
         chosen.collected = true;
         chosen.object3D.visible = false;
         p.keys.add(chosen.keyId);
@@ -870,6 +996,7 @@ export class GameplayScene {
         break;
 
       case 'fuse':
+        this.hands.playReachGrab();
         chosen.collected = true;
         chosen.object3D.visible = false;
         p.fusesCarried += 1;
@@ -878,6 +1005,130 @@ export class GameplayScene {
         this.input.pulseClick(0.4);
         this._onFuseCollected(chosen.id);
         this.callbacks.onSave(this.exportSaveState());
+        break;
+
+      case 'skeleton':
+        this.hands.playReachGrab();
+        p.inspectedSkeleton = true;
+        p.brain = Math.min(100, p.brain + 10);
+        this.audio.playWhisperBehindEar(this.camera, 1);
+        this.input.pulseThud(0.45);
+        this.showSubtitle(
+          t.langName === 'FRANÇAIS'
+            ? 'Le Dr. Vasseur... dévoré jusqu\'à l\'os. Son badge mentionne le couteau à l\'Infirmerie, la guillotine de la Morgue, et un poison mortel pour le balcon Nord.'
+            : 'Dr. Vasseur... devoured to the bone. His badge hints at the Infirmary knife, the Morgue guillotine, and a lethal poison for the North balcony.',
+          6.8
+        );
+        break;
+
+      case 'knife':
+        this.hands.playReachGrab();
+        chosen.collected = true;
+        chosen.object3D.visible = false;
+        p.hasKnife = true;
+        p.power = Math.min(100, p.power + 22);
+        p.collectedIds.add(chosen.id);
+        this.hands.setKnifeHeld(true);
+        this.audio.playPickup();
+        this.input.pulseClick(0.42);
+        this.showSubtitle(
+          t.langName === 'FRANÇAIS'
+            ? 'Couteau chirurgical récupéré (+FORCE). Utilise-le avec la guillotine de la Morgue si tu es assez fort.'
+            : 'Surgical knife acquired (+POWER). Use it with the Morgue guillotine if strong enough.',
+          4.8
+        );
+        this.callbacks.onSave(this.exportSaveState());
+        break;
+
+      case 'medkit':
+        this.hands.playReachGrab();
+        chosen.collected = true;
+        chosen.object3D.visible = false;
+        p.life = Math.min(100, p.life + 45);
+        p.collectedIds.add(chosen.id);
+        this.audio.playPickup();
+        this.input.pulseClick(0.3);
+        this.showSubtitle(t.langName === 'FRANÇAIS' ? 'Blessures pansées (+45 VIE).' : 'Wounds treated (+45 LIFE).', 3.0);
+        this.callbacks.onSave(this.exportSaveState());
+        break;
+
+      case 'stimulant':
+        this.hands.playSyringeDraw();
+        chosen.collected = true;
+        chosen.object3D.visible = false;
+        p.power = Math.min(100, p.power + 28);
+        p.collectedIds.add(chosen.id);
+        this.audio.playPickup();
+        this.input.pulseHeartbeat(0.75);
+        this.showSubtitle(t.langName === 'FRANÇAIS' ? 'Adrénaline injectée (+28 FORCE) !' : 'Adrenaline injected (+28 POWER)!', 3.2);
+        this.callbacks.onSave(this.exportSaveState());
+        break;
+
+      case 'reagent_a':
+        this.hands.playReachGrab();
+        chosen.collected = true;
+        chosen.object3D.visible = false;
+        p.hasReagentA = true;
+        p.collectedIds.add(chosen.id);
+        this.audio.playPickup();
+        this.showSubtitle(t.langName === 'FRANÇAIS' ? 'Acide phénolique récupéré (1/2). Cherche le concentré à la Morgue.' : 'Phenolic acid found (1/2). Find the concentrate in the Morgue.', 4.0);
+        this.callbacks.onSave(this.exportSaveState());
+        break;
+
+      case 'reagent_b':
+        this.hands.playReachGrab();
+        chosen.collected = true;
+        chosen.object3D.visible = false;
+        p.hasReagentB = true;
+        p.collectedIds.add(chosen.id);
+        this.audio.playPickup();
+        this.showSubtitle(t.langName === 'FRANÇAIS' ? 'Concentré Nécrolyse récupéré (2/2). Prépare le poison à l\'Infirmerie !' : 'Necrolysis concentrate found (2/2). Brew the poison in the Infirmary!', 4.2);
+        this.callbacks.onSave(this.exportSaveState());
+        break;
+
+      case 'poison_station':
+        if (p.hasReagentA && p.hasReagentB && !p.hasPoison) {
+          this.hands.playReachGrab();
+          p.hasPoison = true;
+          p.brain = Math.min(100, p.brain + 10);
+          this.audio.playFuseSlot(false);
+          this.input.pulseThud(0.45);
+          this.showSubtitle(
+            t.langName === 'FRANÇAIS'
+              ? 'Jus poison ultra-mortel préparé ! Dépose-le sur le balcon Nord (attention : garde assez de VIE et d\'ESPRIT !).'
+              : 'Lethal poison elixir brewed! Place it on the North balcony (keep your LIFE & BRAIN high!).',
+            5.5
+          );
+          this.callbacks.onSave(this.exportSaveState());
+        } else {
+          this.audio.playDoorLocked();
+        }
+        break;
+
+      case 'guillotine':
+        if (p.hasKnife) {
+          this.hands.playKnifeSlash();
+          if (p.power >= 65 && p.brain >= 45) {
+            this.callbacks.onTriggerEnding('good_knife', this._collectEndingStats());
+          } else {
+            this.callbacks.onTriggerEnding('bad_guillotine', this._collectEndingStats());
+          }
+        } else {
+          this.audio.playDoorLocked();
+        }
+        break;
+
+      case 'balcony_trap':
+        if (p.hasPoison) {
+          this.hands.playReachGrab();
+          if (p.life >= 45 && p.brain >= 50 && p.power >= 45) {
+            this.callbacks.onTriggerEnding('good_poison_balcony', this._collectEndingStats());
+          } else {
+            this.callbacks.onTriggerEnding('bad_poison_forced', this._collectEndingStats());
+          }
+        } else {
+          this.audio.playDoorLocked();
+        }
         break;
 
       case 'fuse_box':
@@ -996,7 +1247,19 @@ export class GameplayScene {
 
     if (this.jumpscareTimer <= 0) {
       this.inJumpscare = false;
-      this.callbacks.onDeath();
+      const p = this.player;
+      // Dynamically choose a dramatic Bad Ending based on how you played + VIE / FORCE / ESPRIT!
+      if (p.hasPoison && (p.life < 50 || p.power < 50 || p.brain < 45)) {
+        this.callbacks.onTriggerEnding('bad_poison_forced', this._collectEndingStats());
+      } else if (this.world.emergencyMode) {
+        this.callbacks.onTriggerEnding('bad_burned', this._collectEndingStats());
+      } else if (p.pos.x > 10.5 * 2.6 && p.pos.z < 5.0 * 2.6) {
+        this.callbacks.onTriggerEnding('bad_guillotine', this._collectEndingStats());
+      } else if (p.brain < 38) {
+        this.callbacks.onTriggerEnding('bad_devoured', this._collectEndingStats());
+      } else {
+        this.callbacks.onDeath();
+      }
     }
 
     return {
@@ -1004,6 +1267,16 @@ export class GameplayScene {
       terror: 1.0,
       glitch: 1.0,
       redPulse: 1.0,
+    };
+  }
+
+  _collectEndingStats() {
+    return {
+      timeSec: Math.round(this.elapsedPlayTime),
+      notesFound: this.player.notesFound.size,
+      life: Math.round(this.player.life),
+      power: Math.round(this.player.power),
+      brain: Math.round(this.player.brain),
     };
   }
 
@@ -1021,8 +1294,19 @@ export class GameplayScene {
 
     const items = [];
     if (p.hasFlashlight) items.push(t.langName === 'FRANÇAIS' ? 'Lampe torche à dynamo' : 'Dynamo Flashlight');
+    if (p.hasKnife) items.push(t.langName === 'FRANÇAIS' ? 'Couteau chirurgical (+FORCE)' : 'Surgical Knife (+POWER)');
+    if (p.hasPoison) items.push(t.langName === 'FRANÇAIS' ? 'Jus poison mortel (Balcon Nord)' : 'Lethal Poison Elixir (North Balcony)');
+    else {
+      if (p.hasReagentA) items.push(t.langName === 'FRANÇAIS' ? 'Acide phénolique (Poison 1/2)' : 'Phenolic Acid (Poison 1/2)');
+      if (p.hasReagentB) items.push(t.langName === 'FRANÇAIS' ? 'Concentré Nécrolyse (Poison 2/2)' : 'Necrolysis Concentrate (Poison 2/2)');
+    }
     if (p.keys.has('key_infirmary')) items.push(t.langName === 'FRANÇAIS' ? 'Clé de l\'Infirmerie' : 'Infirmary Key');
     if (p.keys.has('key_morgue')) items.push(t.langName === 'FRANÇAIS' ? 'Clé de la Morgue' : 'Morgue Key');
+    items.push(
+      t.langName === 'FRANÇAIS'
+        ? `ÉTAT — VIE ${Math.round(p.life)}% • FORCE ${Math.round(p.power)}% • ESPRIT ${Math.round(p.brain)}%`
+        : `STATUS — LIFE ${Math.round(p.life)}% • POWER ${Math.round(p.power)}% • BRAIN ${Math.round(p.brain)}%`
+    );
     if (p.fusesCarried > 0) {
       items.push(
         t.langName === 'FRANÇAIS'

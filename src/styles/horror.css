@@ -252,6 +252,109 @@ html, body {
   background: transparent;
 }
 
+/* Optional Gore Blur Veil (Settings: Flouter les scènes graves) */
+#gore-blur-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+  pointer-events: none;
+  backdrop-filter: blur(28px) saturate(0.35) brightness(0.75);
+  -webkit-backdrop-filter: blur(28px) saturate(0.35) brightness(0.75);
+  background: rgba(8, 5, 6, 0.34);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 11vh;
+  transition: opacity 0.25s ease;
+}
+
+.gore-blur-badge {
+  font-family: var(--font-paper);
+  font-size: 0.78rem;
+  letter-spacing: 0.22em;
+  color: rgba(235, 224, 206, 0.72);
+  padding: 6px 16px;
+  border: 1px solid rgba(235, 224, 206, 0.22);
+  background: rgba(5, 4, 4, 0.68);
+}
+
+#objective-banner {
+  position: absolute;
+  left: 32px;
+  top: 26px;
+  max-width: 440px;
+  font-family: var(--font-paper);
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  color: rgba(238, 226, 204, 0.78);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.98);
+  border-left: 2px solid rgba(186, 48, 36, 0.72);
+  padding-left: 12px;
+}
+
+#vital-strip {
+  position: absolute;
+  left: 32px;
+  bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0.68;
+}
+
+.vital-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vital-lbl {
+  width: 44px;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  color: rgba(232, 222, 203, 0.7);
+  text-shadow: 0 1px 4px #000;
+}
+
+.vital-bar {
+  width: 78px;
+  height: 3px;
+  background: rgba(232, 222, 203, 0.16);
+  overflow: hidden;
+}
+
+#vital-life-fill {
+  height: 100%;
+  width: 100%;
+  background: #a82420;
+  transition: width 0.25s ease;
+}
+
+#vital-power-fill {
+  height: 100%;
+  width: 55%;
+  background: #d89b48;
+  transition: width 0.25s ease;
+}
+
+#vital-brain-fill {
+  height: 100%;
+  width: 100%;
+  background: #8ba8b8;
+  transition: width 0.25s ease;
+}
+
+.ending-tag {
+  font-family: var(--font-paper);
+  font-size: 0.92rem;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #c95042;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+}
+
 /* Smooth blackout curtain for transitions */
 #blackout-fade {
   position: absolute;

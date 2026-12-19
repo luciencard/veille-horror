@@ -4,7 +4,7 @@
 
 ## Jouer ou Installer (Windows `.exe`)
 - **Version Web (Firebase Hosting)** : https://veille-pxr.web.app
-- **Version PC Windows (`.exe`)** : Téléchargez l'installateur Windows **`VEILLE-PXR-Setup-1.0.0.exe`** dans l'onglet **[Releases](https://github.com/luciencard/veille-horror/releases/latest)** de ce dépôt GitHub.
+- **Version PC Windows (`.exe`)** : Téléchargez l'installateur Windows **`VEILLE-PXR-Setup-2.0.0.exe`** dans l'onglet **[Releases](https://github.com/luciencard/veille-horror/releases/latest)** de ce dépôt GitHub.
 
 ## Commandes Manette PS5 DualSense
 - **Stick L / Stick R** : Déplacement progressif (discret en inclinant doucement) / Caméra

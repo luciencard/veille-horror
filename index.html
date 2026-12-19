@@ -30,9 +30,12 @@
     <!-- Photorealistic fluid-physics blood splatter & dripping cascade overlay -->
     <canvas id="blood-canvas"></canvas>
 
-    <!-- Atmospheric analog overlay: subtle grain, blood/terror pulse, blackout fade -->
+    <!-- Atmospheric analog overlay: subtle grain, blood/terror pulse, gore blur filter, blackout fade -->
     <div id="film-grain"></div>
     <div id="terror-vignette"></div>
+    <div id="gore-blur-veil" class="hidden">
+      <div class="gore-blur-badge" id="gore-blur-badge">SCÈNE EXTRÊME FLOUTÉE — OPTIONS</div>
+    </div>
     <div id="locker-slats" class="hidden">
       <div class="slat-bar"></div>
       <div class="slat-gap"></div>
@@ -128,6 +131,10 @@
               <span class="option-name" data-i18n="optHints">ICÔNES PS5 À L'ÉCRAN</span>
               <span class="option-value" id="opt-val-hints">OUI</span>
             </div>
+            <div class="option-row" data-option="goreBlur">
+              <span class="option-name" data-i18n="optGoreBlur">FLOUTER LES SCÈNES GRAVES</span>
+              <span class="option-value" id="opt-val-goreBlur">NON</span>
+            </div>
             <div class="option-row" data-option="language">
               <span class="option-name" data-i18n="optLang">LANGUE</span>
               <span class="option-value" id="opt-val-language">FRANÇAIS</span>
@@ -185,6 +192,25 @@
 
       <!-- Subtitle / Inner thought / Atmospheric voice whisper -->
       <div id="subtitle-box" class="hidden"></div>
+
+      <!-- Subtle top-left active objective whisper during Prologue or major shifts -->
+      <div id="objective-banner" class="hidden"></div>
+
+      <!-- Subtle diegetic status strip (VIE / FORCE / ESPRIT) shown only faintly when relevant -->
+      <div id="vital-strip" class="hidden">
+        <div class="vital-item">
+          <span class="vital-lbl" data-i18n="statLife">VIE</span>
+          <div class="vital-bar"><div id="vital-life-fill"></div></div>
+        </div>
+        <div class="vital-item">
+          <span class="vital-lbl" data-i18n="statPower">FORCE</span>
+          <div class="vital-bar"><div id="vital-power-fill"></div></div>
+        </div>
+        <div class="vital-item">
+          <span class="vital-lbl" data-i18n="statBrain">ESPRIT</span>
+          <div class="vital-bar"><div id="vital-brain-fill"></div></div>
+        </div>
+      </div>
 
       <!-- Hold breath / Stamina organic diegetic indicator (only appears when holding breath or low battery) -->
       <div id="diegetic-meters">
@@ -300,9 +326,10 @@
       </div>
     </div>
 
-    <!-- ESCAPE / ENDING SCREEN -->
+    <!-- ESCAPE / MULTIPLE ENDINGS SCREEN -->
     <div id="ending-overlay" class="hidden">
       <div class="ending-content">
+        <div class="ending-tag" id="ending-tag">FIN 1/6 — GOOD ENDING</div>
         <div class="ending-title" id="ending-title">VEILLE</div>
         <div class="ending-text" id="ending-text"></div>
         <div class="ending-stats" id="ending-stats"></div>

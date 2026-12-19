@@ -234,6 +234,7 @@ export class TrailerIntroScene {
     this.active = false;
     this.audio.stopTrailerScore();
     this.ui.onTitleCard(null);
+    if (this.ui.onGoreActive) this.ui.onGoreActive(false);
   }
 
   _emitCard(id, main, sub = '', style = 'normal') {
@@ -246,6 +247,7 @@ export class TrailerIntroScene {
     this.exploded = true;
     this.monster.headMeshGroup.visible = false;
     this.monster.neckGoreCap.visible = true;
+    if (this.ui.onGoreActive) this.ui.onGoreActive(true);
 
     // If studio trailer WAV didn't start (e.g. unlocked mid-way), fire standalone gore explosion WAV!
     if (!this.audioStarted) {

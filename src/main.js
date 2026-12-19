@@ -6,6 +6,8 @@ import { HorrorPostProcessor } from './graphics/PostProcessor.js';
 import { MainMenuScene } from './scenes/MainMenuScene.js';
 import { GameplayScene } from './scenes/GameplayScene.js';
 import { TrailerIntroScene } from './scenes/TrailerIntroScene.js';
+import { PrologueHospitalScene } from './scenes/PrologueHospitalScene.js';
+import { EndingCinematicScene } from './scenes/EndingCinematicScene.js';
 import { BloodLensOverlay } from './ui/BloodLensOverlay.js';
 import { TRANSLATIONS } from './data/i18n.js';
 import { ps5Icon, hydratePS5Icons } from './ui/PS5Icons.js';
@@ -66,6 +68,7 @@ class VeilleApp {
       vibration: true,
       gamma: 1.05,
       hints: true,
+      goreBlur: false,
       language: 'fr',
     };
     try {
@@ -146,16 +149,41 @@ class VeilleApp {
       this.bloodOverlay,
       {
         onTitleCard: (card) => this._setTrailerCard(card),
+        onGoreActive: (active) => this._setGoreVeil(active),
         onComplete: () => this._enterMainMenuFromTrailer(),
       }
     );
+    this.prologueScene = new PrologueHospitalScene(
+      this.textures,
+      this.audio,
+      this.input,
+      this.bloodOverlay,
+      {
+        t: () => this.t(),
+        onHudUpdate: (state) => this._updateGameplayHud(state),
+        onGoreActive: (active) => this._setGoreVeil(active),
+        onTitleCard: (card) => this._setTrailerCard(card),
+        onComplete: () => this._transitionFromPrologueToAct2(),
+      }
+    );
+    this.endingScene = new EndingCinematicScene(
+      this.textures,
+      this.audio,
+      this.input,
+      this.bloodOverlay,
+      {
+        onGoreActive: (active) => this._setGoreVeil(active),
+        onFinished: (endingKey) => this._showEndingSummary(endingKey),
+      }
+    );
+    this.pendingEndingStats = null;
     this.gameScene = new GameplayScene(this.textures, this.audio, this.input, {
       t: () => this.t(),
       onHudUpdate: (state) => this._updateGameplayHud(state),
       onOpenNote: (noteKey) => this._openNote(noteKey),
       onOpenJournal: (data) => this._openJournal(data),
       onDeath: () => this._enterDeathScreen(),
-      onEscape: (stats) => this._enterEndingScreen(stats),
+      onTriggerEnding: (endingKey, stats) => this._startEndingCinematic(endingKey, stats),
       onSave: (saveState) => this._saveCheckpoint(saveState),
     });
 
@@ -166,6 +194,8 @@ class VeilleApp {
     const q = (id) => document.getElementById(id);
     this.dom = {
       blackout: q('blackout-fade'),
+      goreBlurVeil: q('gore-blur-veil'),
+      goreBlurBadge: q('gore-blur-badge'),
       bootSplash: q('boot-splash'),
       btnBootStart: q('btn-boot-start'),
       trailerOverlay: q('trailer-overlay'),
@@ -199,6 +229,11 @@ class VeilleApp {
       interactHoldBar: q('interact-hold-bar'),
       interactHoldFill: q('interact-hold-fill'),
       subtitleBox: q('subtitle-box'),
+      objectiveBanner: q('objective-banner'),
+      vitalStrip: q('vital-strip'),
+      vitalLifeFill: q('vital-life-fill'),
+      vitalPowerFill: q('vital-power-fill'),
+      vitalBrainFill: q('vital-brain-fill'),
       breathIndicator: q('breath-indicator'),
       breathFill: q('breath-fill'),
       batteryIndicator: q('battery-indicator'),
@@ -230,6 +265,8 @@ class VeilleApp {
       deathItems: [...document.querySelectorAll('#death-overlay .menu-item')],
 
       endingOverlay: q('ending-overlay'),
+      endingTag: q('ending-tag'),
+      endingTitle: q('ending-title'),
       endingText: q('ending-text'),
       endingStats: q('ending-stats'),
       btnEndingMenu: q('btn-ending-menu'),
@@ -262,6 +299,8 @@ class VeilleApp {
       this.bloodOverlay.resize(w, h);
       this.menuScene.resize(w, h);
       this.trailerScene.resize(w, h);
+      this.prologueScene.resize(w, h);
+      this.endingScene.resize(w, h);
       this.gameScene.resize(w, h);
     });
 
@@ -278,10 +317,10 @@ class VeilleApp {
       launchFromBoot();
     });
 
-    // Click canvas during gameplay to acquire mouse pointer lock (optional alongside PS5 controller)
+    // Click canvas during gameplay or prologue to acquire mouse pointer lock (optional alongside PS5 controller)
     this.canvas.addEventListener('click', () => {
       unlockAudio();
-      if (this.mode === 'playing') {
+      if (this.mode === 'playing' || this.mode === 'prologue') {
         this.input.requestPointerLock(this.canvas);
       }
     });
@@ -445,8 +484,15 @@ class VeilleApp {
     document.getElementById('opt-val-vibration').textContent = this.settings.vibration ? t.on : t.off;
     document.getElementById('opt-val-gamma').textContent = this.settings.gamma.toFixed(2);
     document.getElementById('opt-val-hints').textContent = this.settings.hints ? t.yes : t.no;
+    document.getElementById('opt-val-goreBlur').textContent = this.settings.goreBlur ? t.yes : t.no;
     document.getElementById('opt-val-language').textContent = t.langName;
+    this.dom.goreBlurBadge.textContent = t.goreBlurBadge;
     this.dom.hudPs5Strip.classList.toggle('hidden', !this.settings.hints);
+  }
+
+  _setGoreVeil(active) {
+    const show = Boolean(active && this.settings.goreBlur);
+    this.dom.goreBlurVeil.classList.toggle('hidden', !show);
   }
 
   _refreshMenuSelection() {
@@ -515,11 +561,14 @@ class VeilleApp {
   _setTrailerCard(card) {
     if (!card) {
       this.dom.trailerCard.classList.add('hidden');
+      if (this.mode === 'prologue') {
+        this.dom.trailerOverlay.classList.add('hidden');
+      }
       return;
     }
+    this.dom.trailerOverlay.classList.remove('hidden');
     this.dom.trailerCard.classList.remove('hidden', 'studio', 'trailer');
     if (card.style) this.dom.trailerCard.classList.add(card.style);
-    // Restart subtle reveal animation
     this.dom.trailerCard.style.animation = 'none';
     void this.dom.trailerCard.offsetWidth;
     this.dom.trailerCard.style.animation = '';
@@ -579,6 +628,9 @@ class VeilleApp {
       case 'hints':
         this.settings.hints = !this.settings.hints;
         break;
+      case 'goreBlur':
+        this.settings.goreBlur = !this.settings.goreBlur;
+        break;
       case 'language':
         this.settings.language = this.settings.language === 'fr' ? 'en' : 'fr';
         this._applyLanguage();
@@ -602,15 +654,56 @@ class VeilleApp {
         this.dom.hud.classList.remove('hidden');
         this.dom.blackout.classList.add('clear');
       } else {
-        // Fresh atmospheric intro lines before waking in Guard Room
-        this.gameScene.resetNewGame();
-        this.mode = 'intro';
-        this.introTimer = 5.2;
-        this.dom.introLines.innerHTML = this.t().introLines.map((l) => `<div>${l}</div>`).join('');
-        this.dom.introOverlay.classList.remove('hidden');
+        // ACT 1: Launch Normal World Hospital Prologue (Dr. Vasseur, Elena, Chicken & Spider blood, NÉCROLYSE-X9 -> Transformation -> Act 2!)
+        this.prologueScene.reset();
+        this.mode = 'prologue';
+        this.dom.hud.classList.remove('hidden');
         this.dom.blackout.classList.add('clear');
       }
     }, 850);
+  }
+
+  _transitionFromPrologueToAct2() {
+    this.dom.trailerOverlay.classList.add('hidden');
+    this.dom.trailerCard.classList.add('hidden');
+    this.gameScene.resetNewGame();
+    this.mode = 'playing';
+    this.dom.hud.classList.remove('hidden');
+    this.audio.setMode('game');
+    this.audio.playDistantSlam({ x: 18, y: 1.5, z: 16 });
+    this.input.pulseThud(0.5);
+  }
+
+  _startEndingCinematic(endingKey, stats) {
+    this.pendingEndingStats = stats;
+    this.mode = 'ending_cinematic';
+    this.input.exitPointerLock();
+    this.dom.hud.classList.add('hidden');
+    this.dom.lockerSlats.classList.add('hidden');
+    this.dom.trailerOverlay.classList.remove('hidden');
+    this.dom.trailerCard.classList.add('hidden');
+    this.endingScene.start(endingKey);
+  }
+
+  _showEndingSummary(endingKey) {
+    this.dom.trailerOverlay.classList.add('hidden');
+    this.mode = 'ending';
+    this.audio.setTerrorLevel(0);
+
+    const endInfo = this.t().endings[endingKey] || this.t().endings.neutral_escape;
+    const stats = this.pendingEndingStats || { timeSec: 0, notesFound: 0, life: 100, power: 55, brain: 100 };
+    const mins = Math.floor(stats.timeSec / 60);
+    const secs = String(stats.timeSec % 60).padStart(2, '0');
+    const isFr = this.settings.language === 'fr';
+
+    this.dom.endingTag.textContent = endInfo.tag;
+    this.dom.endingTitle.textContent = endInfo.title;
+    this.dom.endingText.textContent = endInfo.text;
+    this.dom.endingStats.textContent = isFr
+      ? `TEMPS : ${mins}m ${secs}s  •  VIE ${stats.life}%  •  FORCE ${stats.power}%  •  ESPRIT ${stats.brain}%  •  NOTES ${stats.notesFound}/4`
+      : `TIME: ${mins}m ${secs}s  •  LIFE ${stats.life}%  •  POWER ${stats.power}%  •  BRAIN ${stats.brain}%  •  NOTES ${stats.notesFound}/4`;
+
+    this.dom.endingOverlay.classList.remove('hidden');
   }
 
   _finishIntro() {
@@ -635,6 +728,7 @@ class VeilleApp {
   _closeNote() {
     if (this.mode !== 'note') return;
     this.audio.playPaperRustle();
+    this.gameScene.hands.setReadingPaper(false);
     this.dom.noteOverlay.classList.add('hidden');
     this.mode = 'playing';
   }
@@ -669,6 +763,7 @@ class VeilleApp {
   }
 
   _enterPause() {
+    this._modeBeforePause = this.mode;
     this.mode = 'paused';
     this.pauseSubState = 'root';
     this.pauseIndex = 0;
@@ -682,7 +777,7 @@ class VeilleApp {
 
   _exitPause() {
     this.dom.pauseOverlay.classList.add('hidden');
-    this.mode = 'playing';
+    this.mode = this._modeBeforePause || 'playing';
     this.audio.playMenuTick();
   }
 
@@ -766,6 +861,10 @@ class VeilleApp {
 
       this.mode = 'menu';
       this.menuSubState = 'root';
+      this._setGoreVeil(false);
+      this.bloodOverlay.clear();
+      this.menuScene.resetIdle();
+      this.dom.trailerOverlay.classList.add('hidden');
       this.dom.optionsPanel.classList.add('hidden');
       this.dom.controlsPanel.classList.add('hidden');
       this.dom.menuNav.classList.remove('hidden');
@@ -806,12 +905,28 @@ class VeilleApp {
       this.dom.interactPrompt.classList.add('hidden');
     }
 
-    // Subtitles / Atmospheric whispers
+    // Subtitles, Prologue Objective Banner & Survival Vital Strip (VIE / FORCE / ESPRIT)
     if (state.subtitle) {
       this.dom.subtitleBox.classList.remove('hidden');
       this.dom.subtitleBox.textContent = state.subtitle;
     } else {
       this.dom.subtitleBox.classList.add('hidden');
+    }
+
+    if (state.objectiveBanner) {
+      this.dom.objectiveBanner.classList.remove('hidden');
+      this.dom.objectiveBanner.textContent = state.objectiveBanner;
+    } else {
+      this.dom.objectiveBanner.classList.add('hidden');
+    }
+
+    if (state.showVitals && state.vitals) {
+      this.dom.vitalStrip.classList.remove('hidden');
+      this.dom.vitalLifeFill.style.width = `${Math.max(0, Math.min(100, state.vitals.life))}%`;
+      this.dom.vitalPowerFill.style.width = `${Math.max(0, Math.min(100, state.vitals.power))}%`;
+      this.dom.vitalBrainFill.style.width = `${Math.max(0, Math.min(100, state.vitals.brain))}%`;
+    } else {
+      this.dom.vitalStrip.classList.add('hidden');
     }
 
     // Hold Breath diegetic bar (visible only while holding breath or recovering below 95%)
@@ -848,6 +963,13 @@ class VeilleApp {
     if (this.mode === 'trailer') {
       if (this.input.justPressed('circle') || this.input.justPressed('options')) {
         this._enterMainMenuFromTrailer(true);
+      }
+      return;
+    }
+
+    if (this.mode === 'ending_cinematic') {
+      if (this.input.justPressed('circle')) {
+        this.endingScene.t = this.endingScene.duration;
       }
       return;
     }
@@ -903,7 +1025,7 @@ class VeilleApp {
       return;
     }
 
-    if (this.mode === 'playing') {
+    if (this.mode === 'playing' || this.mode === 'prologue') {
       if (this.input.justPressed('options')) {
         this._enterPause();
       }
@@ -1003,6 +1125,27 @@ class VeilleApp {
         terror: fx.terror,
         glitch: fx.glitch,
         redPulse: fx.redPulse,
+      });
+    } else if (this.mode === 'ending_cinematic') {
+      const fx = this.endingScene.update(dt);
+      this.post.render(this.endingScene.scene, this.endingScene.camera, {
+        time: this.totalTime,
+        gamma: this.settings.gamma,
+        aberration: fx.aberration,
+        terror: fx.terror,
+        glitch: fx.glitch,
+        redPulse: fx.redPulse,
+      });
+    } else if (this.mode === 'prologue') {
+      const fx = this.prologueScene.update(dt);
+      this.post.render(this.prologueScene.scene, this.prologueScene.camera, {
+        time: this.totalTime,
+        gamma: this.settings.gamma,
+        aberration: fx.aberration,
+        terror: fx.terror,
+        glitch: fx.glitch,
+        redPulse: fx.redPulse,
+        exposure: fx.exposure ?? 1.0,
       });
     } else if (this.mode === 'menu' || this.mode === 'boot') {
       const fx = this.menuScene.update(dt);
